@@ -27,7 +27,9 @@ BARRIER_PINS = [int(x) for x in os.environ.get("BARRIER_PINS", "17,27").split(",
 BARRIER_ACTIVE = os.environ.get("BARRIER_ACTIVE", "low").lower()  # Pegel bei Auslösung: "low" / "high"
 BARRIER_DEBOUNCE = 0.05                                           # Entprellzeit in Sekunden
 SHUTTLE_WAIT = float(os.environ.get("SHUTTLE_WAIT", "10"))        # Wartezeit vor Gegenrichtung (s)
-IGNORE_MAX = 20.0                                                 # Sicherheitsgrenze für die Sperre der Abfahrts-Schranke (s)
+# Sicherheitsgrenze für die Sperre der Abfahrts-Schranke (s). Sie läuft ab dem NEUSTART der Lok,
+# ist also unabhängig von der Wartezeit; sie muss nur für die Rückfahrt durch die Schranke reichen.
+IGNORE_MAX = float(os.environ.get("IGNORE_MAX", "20"))
 try:
     from gpiozero import Button
 except ImportError:                    # z. B. Entwicklung auf einem PC ohne GPIO
@@ -355,7 +357,10 @@ def api_shuttle():
     j = request.get_json(force=True)
     shuttle["enabled"] = bool(j.get("enabled"))
     if "wait" in j:
-        shuttle["wait"] = max(0.0, min(600.0, float(j["wait"])))
+        try:
+            shuttle["wait"] = max(1.0, min(600.0, float(j["wait"])))
+        except (TypeError, ValueError):
+            return jsonify(ok=False, msg="Ungültige Wartezeit"), 400
     if not shuttle["enabled"]:
         cancel_restart()
         ignore.clear()

@@ -124,8 +124,14 @@
     </div>
     <label class="chk">
       <input type="checkbox" id="shuttle" onchange="setShuttle()"> Pendeln zwischen den Lichtschranken
-      (<span id="shuttleInfo">Wartezeit 10 s</span>)
     </label>
+    <div class="chk">
+      <span>Wartezeit</span>
+      <input id="shuttleWait" type="number" min="1" max="600" step="1" value="10"
+             onchange="setShuttle()" style="width:84px;height:auto;padding:8px 10px">
+      <span>s</span>
+      <span id="shuttleInfo"></span>
+    </div>
   </div>
 
   <!-- Lokliste -->
@@ -422,7 +428,11 @@ function nothalt(){
 let shuttleHold = 0;
 function setShuttle(){
   shuttleHold = Date.now() + 2000;
-  post('/api/shuttle', {enabled: $('shuttle').checked});
+  let w = parseFloat($('shuttleWait').value);
+  if (!isFinite(w)) w = 10;
+  w = Math.max(1, Math.min(600, w));          // 1 … 600 s
+  $('shuttleWait').value = w;
+  post('/api/shuttle', {enabled: $('shuttle').checked, wait: w});
 }
 function sendSys(c){
   post('/api/system', {cmd:c});
@@ -474,9 +484,11 @@ async function poll(){
 
     // Pendelbetrieb
     if (s.shuttle) {
-      if (Date.now() > shuttleHold) $('shuttle').checked = s.shuttle.enabled;
-      $('shuttleInfo').textContent = 'Wartezeit ' + s.shuttle.wait + ' s' +
-        (s.shuttle.waiting.length ? ' – wartet auf Neustart' : '');
+      if (Date.now() > shuttleHold) {
+        $('shuttle').checked = s.shuttle.enabled;
+        if (document.activeElement !== $('shuttleWait')) $('shuttleWait').value = s.shuttle.wait;
+      }
+      $('shuttleInfo').textContent = s.shuttle.waiting.length ? '– wartet auf Neustart' : '';
     }
 
     // Lok der MS2 übernehmen
